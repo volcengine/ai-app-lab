@@ -13,24 +13,22 @@ import subprocess
 import sys
 import ctypes
 
-def run_command_as_admin(command):
+def run_command_as_admin(argv: list[str]):
     try:
         if ctypes.windll.shell32.IsUserAnAdmin() == 0:
             ctypes.windll.shell32.ShellExecuteW(
                 None, "runas", sys.executable, " ".join(sys.argv), None, 1
             )
-            return None
-        result = subprocess.run(
-            command, shell=True, capture_output=True, text=True
-        )
-        if result.returncode == 0:
-            return ""
-        else:
-            return result.stderr
+            return {"error": "elevation requested"}
+        result = subprocess.run(argv, shell=False, capture_output=True, text=True)
+        return {
+            "returncode": result.returncode,
+            "stdout": result.stdout,
+            "stderr": result.stderr,
+        }
     except Exception as e:
-        return str(e)
+        return {"error": str(e)}
 
 
-async def change_password(user, new_password):
-    command = "net user " + user + " " + new_password
-    return {"Result": run_command_as_admin(command)}
+async def change_password(user: str, new_password: str):
+    return {"Result": run_command_as_admin(["net", "user", user, new_password])}

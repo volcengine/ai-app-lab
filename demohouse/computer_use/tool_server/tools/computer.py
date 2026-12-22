@@ -10,13 +10,14 @@
 # limitations under the License.
 
 import logging
+import re
 import pyautogui
 import pyperclip
 
 from abc import ABC, abstractmethod
 from typing import Literal, Tuple
 from .base import BaseResult, BaseError, snake_to_camel, camel_to_snake
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 logger = logging.getLogger(__name__)
 
@@ -91,9 +92,31 @@ class GetScreenSizeRequest(MBaseModel):
     pass
 
 
+USERNAME_PATTERN = re.compile(r"[A-Za-z0-9._-]{1,20}")
+PASSWORD_FORBIDDEN_CHARACTERS = set('&|<>^"%!')
+
+
 class ChangePasswordRequest(MBaseModel):
     username: str = Field("", description="username", alias="Username")
     new_password: str = Field("", description="new password", alias="NewPassword")
+
+    @field_validator("username")
+    @classmethod
+    def validate_username(cls, value: str) -> str:
+        if not USERNAME_PATTERN.fullmatch(value):
+            raise ValueError("Invalid Username")
+        return value
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_password(cls, value: str) -> str:
+        if not value or len(value) > 127:
+            raise ValueError("Invalid NewPassword")
+        if any(
+            ch in PASSWORD_FORBIDDEN_CHARACTERS or ord(ch) < 32 for ch in value
+        ):
+            raise ValueError("Invalid NewPassword")
+        return value
 
 
 class IComputerTool(ABC):
